@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zıplayan Top Oyunu</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            font-family: 'Arial', sans-serif;
+        }
+        
+        #gameContainer {
+            background: #4a90e2;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            position: relative;
+        }
+        
+        #gameCanvas {
+            background: #5ba3f5;
+            border-radius: 10px;
+            cursor: pointer;
+            display: block;
+        }
+        
+        #score {
+            position: absolute;
+            top: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="score">Tıklama: 0</div>
+        <canvas id="gameCanvas" width="600" height="400"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('score');
+        
+        let score = 0;
+        let ball = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 30,
+            velocityY: 0,
+            velocityX: 0,
+            gravity: 0.5,
+            bounce: 0.7,
+            color: '#ff6b6b'
+        };
+        
+        function drawBall() {
+            // Top gölgesi
+            ctx.beginPath();
+            ctx.arc(ball.x + 3, ball.y + 3, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+            ctx.fill();
+            
+            // Ana top
+            const gradient = ctx.createRadialGradient(
+                ball.x - ball.radius/3, 
+                ball.y - ball.radius/3, 
+                ball.radius/10, 
+                ball.x, 
+                ball.y, 
+                ball.radius
+            );
+            gradient.addColorStop(0, '#ff8787');
+            gradient.addColorStop(1, ball.color);
+            
+            ctx.beginPath();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            
+            // Parlama efekti
+            ctx.beginPath();
+            ctx.arc(ball.x - ball.radius/3, ball.y - ball.radius/3, ball.radius/4, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.fill();
+        }
+        
+        function update() {
+            // Yerçekimi uygula
+            ball.velocityY += ball.gravity;
+            ball.y += ball.velocityY;
+            ball.x += ball.velocityX;
+            
+            // Yatay sürtünme
+            ball.velocityX *= 0.98;
+            
+            // Zemin çarpışması
+            if (ball.y + ball.radius > canvas.height) {
+                ball.y = canvas.height - ball.radius;
+                ball.velocityY *= -ball.bounce;
+                
+                if (Math.abs(ball.velocityY) < 0.5) {
+                    ball.velocityY = 0;
+                }
+            }
+            
+            // Tavan çarpışması
+            if (ball.y - ball.radius < 0) {
+                ball.y = ball.radius;
+                ball.velocityY *= -ball.bounce;
+            }
+            
+            // Sol duvar çarpışması
+            if (ball.x - ball.radius < 0) {
+                ball.x = ball.radius;
+                ball.velocityX *= -ball.bounce;
+            }
+            
+            // Sağ duvar çarpışması
+            if (ball.x + ball.radius > canvas.width) {
+                ball.x = canvas.width - ball.radius;
+                ball.velocityX *= -ball.bounce;
+            }
+        }
+        
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBall();
+        }
+        
+        function gameLoop() {
+            update();
+            draw();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+            
+            const distance = Math.sqrt(
+                Math.pow(clickX - ball.x, 2) + 
+                Math.pow(clickY - ball.y, 2)
+            );
+            
+            if (distance < ball.radius) {
+                // Topa tıklandı - zıplat
+                ball.velocityY = -15;
+                ball.velocityX = (Math.random() - 0.5) * 10;
+                
+                // Renk değiştir
+                const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24', '#6c5ce7', '#a29bfe'];
+                ball.color = colors[Math.floor(Math.random() * colors.length)];
+                
+                // Skor artır
+                score++;
+                scoreDisplay.textContent = `Tıklama: ${score}`;
+            }
+        });
+        
+        gameLoop();
+    </script>
+</body>
+</html>
