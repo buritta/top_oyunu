@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Zıplayan Top Oyunu</title>
+    <title>Basket Top Oyunu - Süper Güçler</title>
     <style>
         body {
             margin: 0;
@@ -31,50 +31,362 @@
             display: block;
         }
         
-        #score {
+        #stats {
             position: absolute;
             top: 30px;
             left: 50%;
             transform: translateX(-50%);
             color: white;
-            font-size: 24px;
+            font-size: 20px;
             font-weight: bold;
             text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
             pointer-events: none;
+            text-align: center;
+        }
+        
+        #powerSelector {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .powerButton {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            color: white;
+            position: relative;
+        }
+        
+        .powerButton:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        .powerButton.active {
+            transform: scale(1.1);
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+        }
+        
+        .powerButton:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        .powerCost {
+            font-size: 12px;
+            display: block;
+            margin-top: 5px;
+        }
+        
+        #firePower {
+            background: linear-gradient(135deg, #ff6b6b, #ff4757);
+        }
+        
+        #waterPower {
+            background: linear-gradient(135deg, #4ecdc4, #2980b9);
+        }
+        
+        #airPower {
+            background: linear-gradient(135deg, #a8e6cf, #74b9ff);
         }
     </style>
 </head>
 <body>
     <div id="gameContainer">
-        <div id="score">Tıklama: 0</div>
-        <canvas id="gameCanvas" width="600" height="400"></canvas>
+        <div id="stats">
+            💰 Kredi: <span id="score">200</span> | 🏀 Basket: <span id="baskets">0</span>
+        </div>
+        <canvas id="gameCanvas" width="700" height="500"></canvas>
+        <div id="powerSelector">
+            <button id="firePower" class="powerButton" onclick="selectPower('fire')">
+                🔥 Ateş
+                <span class="powerCost">Maliyet: 50</span>
+            </button>
+            <button id="waterPower" class="powerButton" onclick="selectPower('water')">
+                💧 Su
+                <span class="powerCost">Maliyet: 30</span>
+            </button>
+            <button id="airPower" class="powerButton active" onclick="selectPower('air')">
+                💨 Hava
+                <span class="powerCost">Maliyet: 20</span>
+            </button>
+        </div>
     </div>
 
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         const scoreDisplay = document.getElementById('score');
+        const basketsDisplay = document.getElementById('baskets');
         
-        let score = 0;
-        let ball = {
-            x: canvas.width / 2,
-            y: canvas.height / 2,
-            radius: 30,
-            velocityY: 0,
-            velocityX: 0,
-            gravity: 0.5,
-            bounce: 0.7,
-            color: '#ff6b6b'
+        let score = 200;
+        let baskets = 0;
+        let selectedPower = 'air';
+        let particles = [];
+        let lastClickTime = 0;
+        
+        let powers = {
+            fire: { cost: 50, strength: 20 },
+            water: { cost: 30, strength: 15 },
+            air: { cost: 20, strength: 12 }
         };
         
+        const hoop = {
+            x: canvas.width / 2,
+            y: 100,
+            width: 70,
+            rimRadius: 35
+        };
+        
+        let ball = {
+            x: 100,
+            y: canvas.height - 80,
+            radius: 20,
+            velocityY: 0,
+            velocityX: 0,
+            gravity: 0.6,
+            bounce: 0.6,
+            color: '#ff8c42'
+        };
+        
+        function selectPower(power) {
+            selectedPower = power;
+            document.querySelectorAll('.powerButton').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(power + 'Power').classList.add('active');
+        }
+        
+        function updatePowerDisplay() {
+            // Güç butonlarını krediye göre aktif/pasif yap
+            document.getElementById('firePower').disabled = score < powers.fire.cost;
+            document.getElementById('waterPower').disabled = score < powers.water.cost;
+            document.getElementById('airPower').disabled = score < powers.air.cost;
+        }
+        
+        function drawHoop() {
+            const centerX = hoop.x;
+            const centerY = hoop.y;
+            
+            // Pota diregi
+            ctx.fillStyle = '#95a5a6';
+            ctx.fillRect(centerX - 3, centerY, 6, canvas.height - centerY);
+            
+            // Pota tahtası (daha küçük ve oval)
+            ctx.fillStyle = '#e74c3c';
+            ctx.beginPath();
+            ctx.ellipse(centerX, centerY - 20, 50, 35, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            
+            // İç çerçeve
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(centerX, centerY - 20, 35, 25, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            // Çember (rim) - tam daire
+            ctx.strokeStyle = '#e67e22';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, hoop.rimRadius, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            // İç halka
+            ctx.strokeStyle = '#d35400';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, hoop.rimRadius - 3, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            // Ağ
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.globalAlpha = 0.8;
+            
+            for (let i = 0; i < 12; i++) {
+                const angle = (Math.PI * 2 * i) / 12;
+                const x1 = centerX + Math.cos(angle) * hoop.rimRadius;
+                const y1 = centerY + Math.sin(angle) * hoop.rimRadius;
+                const x2 = centerX + Math.cos(angle) * (hoop.rimRadius - 8);
+                const y2 = centerY + Math.sin(angle) * (hoop.rimRadius - 8) + 50;
+                
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.stroke();
+            }
+            
+            // Yatay ağ çizgileri
+            for (let i = 1; i < 5; i++) {
+                ctx.beginPath();
+                ctx.arc(centerX, centerY + i * 12, hoop.rimRadius - i * 6, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+            
+            ctx.globalAlpha = 1;
+        }
+        
+        function checkBasket() {
+            const distToHoop = Math.sqrt(
+                Math.pow(ball.x - hoop.x, 2) + 
+                Math.pow(ball.y - hoop.y, 2)
+            );
+            
+            if (distToHoop < hoop.rimRadius - ball.radius && 
+                ball.velocityY > 0) {
+                baskets++;
+                score += 100;
+                basketsDisplay.textContent = baskets;
+                scoreDisplay.textContent = score;
+                
+                // Basket efekti
+                for (let i = 0; i < 30; i++) {
+                    particles.push({
+                        x: hoop.x,
+                        y: hoop.y,
+                        vx: (Math.random() - 0.5) * 10,
+                        vy: (Math.random() - 0.5) * 10,
+                        life: 1,
+                        size: Math.random() * 6 + 3,
+                        type: 'celebration',
+                        color: ['#ffd700', '#ff6b6b', '#4ecdc4', '#a8e6cf'][Math.floor(Math.random() * 4)]
+                    });
+                }
+                
+                // Topu başa al
+                ball.x = 100;
+                ball.y = canvas.height - 80;
+                ball.velocityX = 0;
+                ball.velocityY = 0;
+                
+                updatePowerDisplay();
+            }
+        }
+        
+        function createFireParticles(x, y) {
+            for (let i = 0; i < 25; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10 - 4,
+                    life: 1,
+                    size: Math.random() * 10 + 5,
+                    type: 'fire'
+                });
+            }
+        }
+        
+        function createWaterParticles(x, y) {
+            for (let i = 0; i < 30; i++) {
+                const angle = (Math.PI * 2 * i) / 30;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * 8,
+                    vy: Math.sin(angle) * 8,
+                    life: 1,
+                    size: Math.random() * 8 + 4,
+                    type: 'water'
+                });
+            }
+        }
+        
+        function createAirParticles(x, y) {
+            for (let i = 0; i < 35; i++) {
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: (Math.random() - 0.5) * 15,
+                    vy: (Math.random() - 0.5) * 15,
+                    life: 1,
+                    size: Math.random() * 12 + 3,
+                    type: 'air',
+                    angle: Math.random() * Math.PI * 2
+                });
+            }
+        }
+        
+        function updateParticles() {
+            particles = particles.filter(p => p.life > 0);
+            
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.02;
+                
+                if (p.type === 'fire') {
+                    p.vy -= 0.3;
+                    p.size *= 0.97;
+                } else if (p.type === 'water') {
+                    p.vy += 0.4;
+                } else if (p.type === 'air') {
+                    p.angle += 0.15;
+                } else if (p.type === 'celebration') {
+                    p.vy += 0.3;
+                }
+            });
+        }
+        
+        function drawParticles() {
+            particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.life;
+                
+                if (p.type === 'fire') {
+                    const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+                    gradient.addColorStop(0, '#ffff00');
+                    gradient.addColorStop(0.5, '#ff6b00');
+                    gradient.addColorStop(1, '#ff0000');
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (p.type === 'water') {
+                    ctx.fillStyle = '#4ecdc4';
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#2980b9';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                } else if (p.type === 'air') {
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    const len = p.size;
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(
+                        p.x + Math.cos(p.angle) * len,
+                        p.y + Math.sin(p.angle) * len
+                    );
+                    ctx.stroke();
+                } else if (p.type === 'celebration') {
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                
+                ctx.restore();
+            });
+        }
+        
         function drawBall() {
-            // Top gölgesi
             ctx.beginPath();
             ctx.arc(ball.x + 3, ball.y + 3, ball.radius, 0, Math.PI * 2);
             ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
             ctx.fill();
             
-            // Ana top
             const gradient = ctx.createRadialGradient(
                 ball.x - ball.radius/3, 
                 ball.y - ball.radius/3, 
@@ -83,61 +395,73 @@
                 ball.y, 
                 ball.radius
             );
-            gradient.addColorStop(0, '#ff8787');
-            gradient.addColorStop(1, ball.color);
+            gradient.addColorStop(0, '#ffffff');
+            gradient.addColorStop(0.3, ball.color);
+            gradient.addColorStop(1, '#d35400');
             
             ctx.beginPath();
             ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
             ctx.fillStyle = gradient;
             ctx.fill();
             
-            // Parlama efekti
+            // Basket topu çizgileri
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.arc(ball.x - ball.radius/3, ball.y - ball.radius/3, ball.radius/4, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
-            ctx.fill();
+            ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(ball.x - ball.radius, ball.y);
+            ctx.lineTo(ball.x + ball.radius, ball.y);
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.moveTo(ball.x, ball.y - ball.radius);
+            ctx.lineTo(ball.x, ball.y + ball.radius);
+            ctx.stroke();
         }
         
         function update() {
-            // Yerçekimi uygula
             ball.velocityY += ball.gravity;
             ball.y += ball.velocityY;
             ball.x += ball.velocityX;
             
-            // Yatay sürtünme
-            ball.velocityX *= 0.98;
+            ball.velocityX *= 0.99;
             
-            // Zemin çarpışması
             if (ball.y + ball.radius > canvas.height) {
                 ball.y = canvas.height - ball.radius;
                 ball.velocityY *= -ball.bounce;
+                ball.velocityX *= 0.9;
                 
                 if (Math.abs(ball.velocityY) < 0.5) {
                     ball.velocityY = 0;
                 }
             }
             
-            // Tavan çarpışması
             if (ball.y - ball.radius < 0) {
                 ball.y = ball.radius;
                 ball.velocityY *= -ball.bounce;
             }
             
-            // Sol duvar çarpışması
             if (ball.x - ball.radius < 0) {
                 ball.x = ball.radius;
                 ball.velocityX *= -ball.bounce;
             }
             
-            // Sağ duvar çarpışması
             if (ball.x + ball.radius > canvas.width) {
                 ball.x = canvas.width - ball.radius;
                 ball.velocityX *= -ball.bounce;
             }
+            
+            checkBasket();
+            updateParticles();
         }
         
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawHoop();
+            drawParticles();
             drawBall();
         }
         
@@ -157,21 +481,33 @@
                 Math.pow(clickY - ball.y, 2)
             );
             
-            if (distance < ball.radius) {
-                // Topa tıklandı - zıplat
-                ball.velocityY = -15;
-                ball.velocityX = (Math.random() - 0.5) * 10;
+            const currentTime = Date.now();
+            
+            if (distance < ball.radius && currentTime - lastClickTime > 100) {
+                const power = powers[selectedPower];
                 
-                // Renk değiştir
-                const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24', '#6c5ce7', '#a29bfe'];
-                ball.color = colors[Math.floor(Math.random() * colors.length)];
-                
-                // Skor artır
-                score++;
-                scoreDisplay.textContent = `Tıklama: ${score}`;
+                if (score >= power.cost) {
+                    lastClickTime = currentTime;
+                    
+                    score -= power.cost;
+                    scoreDisplay.textContent = score;
+                    updatePowerDisplay();
+                    
+                    ball.velocityY = -power.strength;
+                    ball.velocityX += (Math.random() - 0.3) * 8;
+                    
+                    if (selectedPower === 'fire') {
+                        createFireParticles(ball.x, ball.y);
+                    } else if (selectedPower === 'water') {
+                        createWaterParticles(ball.x, ball.y);
+                    } else if (selectedPower === 'air') {
+                        createAirParticles(ball.x, ball.y);
+                    }
+                }
             }
         });
         
+        updatePowerDisplay();
         gameLoop();
     </script>
 </body>
